@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How-to Guide Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ── Lifeguard tokens ───────────────────────────────────────── */
+  :root {
+    --color-brand:         #0f5fa6;
+    --color-brand-hover:   #0a4a82;
+    --color-brand-subtle:  #e6f0f8;
+    --color-brand-border:  #b3d0ea;
+    --color-surface:       #ffffff;
+    --color-surface-raised:#f4f7fa;
+    --color-surface-sunken:#edf1f5;
+    --color-border:        #d1dbe4;
+    --color-text:          #16242f;
+    --color-text-muted:    #45627a;
+    --color-text-subtle:   #6b8699;
+    --color-text-on-brand: #ffffff;
+    --color-focus:         #1e90d6;
+    --color-success:       #0e7c4a;
+    --color-success-subtle:#e6f5ee;
+    --color-warning:       #92610a;
+    --color-warning-subtle:#fef4e0;
+    --color-error:         #b91c1c;
+    --color-error-subtle:  #fef2f2;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+
+  body {
+    font-family: "Noto Sans", sans-serif;
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--color-text);
+    background: var(--color-surface-raised);
+    display: flex;
+    flex-direction: column;
+  }
+
+  h1, h2, h3, button, .nav-brand { font-family: "Lato", sans-serif; }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* ── Nav ────────────────────────────────────────────────────── */
+  nav {
+    background: var(--color-brand);
+    color: var(--color-text-on-brand);
+    padding: 0 24px;
+    height: 64px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .nav-brand { font-size: 18px; font-weight: 900; letter-spacing: -0.3px; }
+  .nav-sub { font-size: 13px; opacity: 0.8; margin-top: 2px; }
+  .nav-left { display: flex; flex-direction: column; justify-content: center; }
+
+  /* key indicator */
+  .key-status {
+    font-size: 13px; font-weight: 700;
+    padding: 4px 12px; border-radius: 24px;
+    cursor: pointer; border: none;
+    font-family: "Noto Sans", sans-serif;
+    transition: background 0.15s;
+  }
+  .key-status.set   { background: rgba(255,255,255,0.2); color: #fff; }
+  .key-status.unset { background: var(--color-warning-subtle); color: var(--color-warning); }
+  .key-status:hover { opacity: 0.85; }
+
+  /* ── Key modal ──────────────────────────────────────────────── */
+  .modal-backdrop {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(22,36,47,0.5);
+    z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--color-surface);
+    border-radius: 16px;
+    padding: 32px;
+    width: min(480px, 90vw);
+    box-shadow: 0 24px 64px rgba(22,36,47,0.2);
+  }
+  .modal h2 { font-size: 20px; margin-bottom: 8px; }
+  .modal p  { color: var(--color-text-muted); font-size: 14px; margin-bottom: 24px; }
+  .modal input {
+    width: 100%; padding: 10px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    font-size: 14px; font-family: "Noto Sans", sans-serif;
+    color: var(--color-text);
+    margin-bottom: 16px;
+  }
+  .modal input:focus { outline: 3px solid var(--color-focus); outline-offset: 1px; border-color: var(--color-brand); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* ── Buttons ────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 40px; padding: 8px 16px;
+    border-radius: 8px; border: none; cursor: pointer;
+    font-size: 15px; font-weight: 700; font-family: "Lato", sans-serif;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn-primary   { background: var(--color-brand); color: #fff; }
+  .btn-primary:hover { background: var(--color-brand-hover); }
+  .btn-secondary { background: var(--color-surface-raised); color: var(--color-text); border: 1px solid var(--color-border); }
+  .btn-secondary:hover { background: var(--color-surface-sunken); }
+
+  /* ── Chat layout ────────────────────────────────────────────── */
+  .chat-wrap {
+    flex: 1; display: flex; flex-direction: column;
+    max-width: 800px; width: 100%; margin: 0 auto;
+    padding: 24px 24px 0;
+    min-height: 0;
+  }
+
+  .messages {
+    flex: 1; overflow-y: auto;
+    display: flex; flex-direction: column;
+    gap: 16px;
+    padding-bottom: 24px;
+    scroll-behavior: smooth;
+  }
+
+  /* ── Message bubbles ────────────────────────────────────────── */
+  .msg { display: flex; gap: 12px; align-items: flex-start; }
+  .msg.user  { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 14px; font-weight: 700; flex-shrink: 0;
+    font-family: "Lato", sans-serif;
+  }
+  .msg.user  .msg-avatar { background: var(--color-brand); color: #fff; }
+  .msg.agent .msg-avatar { background: var(--color-surface-sunken); color: var(--color-text-muted); border: 1px solid var(--color-border); }
+
+  .msg-bubble {
+    max-width: 70%; padding: 12px 16px;
+    border-radius: 16px; font-size: 15px; line-height: 24px;
+  }
+  .msg.user  .msg-bubble {
+    background: var(--color-brand); color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.agent .msg-bubble {
+    background: var(--color-surface); color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-bottom-left-radius: 4px;
+    white-space: pre-wrap;
+  }
+
+  /* typing indicator */
+  .typing .msg-bubble {
+    padding: 16px;
+    display: flex; gap: 6px; align-items: center;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--color-text-subtle);
+    animation: bounce 1.2s infinite;
+  }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30%           { transform: translateY(-6px); }
+  }
+
+  /* ── Welcome state ──────────────────────────────────────────── */
+  .welcome {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; gap: 16px;
+    color: var(--color-text-muted);
+    padding: 48px 0;
+  }
+  .welcome-icon {
+    width: 64px; height: 64px; border-radius: 16px;
+    background: var(--color-brand-subtle);
+    display: grid; place-items: center; font-size: 32px;
+  }
+  .welcome h2 { font-size: 22px; color: var(--color-text); }
+  .welcome p  { max-width: 400px; font-size: 15px; }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+  .suggestion {
+    padding: 8px 16px; border-radius: 24px;
+    border: 1px solid var(--color-brand-border);
+    background: var(--color-brand-subtle);
+    color: var(--color-brand); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+    font-family: "Noto Sans", sans-serif;
+  }
+  .suggestion:hover { background: var(--color-brand-border); }
+
+  /* ── Input bar ──────────────────────────────────────────────── */
+  .input-bar {
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+    padding: 16px 0 24px;
+    display: flex; gap: 8px; align-items: flex-end;
+  }
+  .input-bar textarea {
+    flex: 1; padding: 10px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px; resize: none;
+    font-size: 15px; line-height: 24px;
+    font-family: "Noto Sans", sans-serif;
+    color: var(--color-text);
+    max-height: 160px; min-height: 48px;
+    overflow-y: auto;
+  }
+  .input-bar textarea:focus {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 1px;
+    border-color: var(--color-brand);
+  }
+  .input-bar textarea::placeholder { color: var(--color-text-subtle); }
+  .input-bar textarea:disabled { background: var(--color-surface-raised); cursor: not-allowed; }
+
+  .send-btn {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: var(--color-brand); color: #fff;
+    border: none; cursor: pointer; flex-shrink: 0;
+    display: grid; place-items: center;
+    transition: background 0.15s;
+    font-size: 20px;
+  }
+  .send-btn:hover:not(:disabled) { background: var(--color-brand-hover); }
+  .send-btn:disabled { background: var(--color-border); cursor: not-allowed; }
+
+  /* ── No key banner ──────────────────────────────────────────── */
+  .no-key-banner {
+    background: var(--color-warning-subtle);
+    border: 1px solid #f5d08a;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 14px;
+    color: var(--color-warning);
+    margin-bottom: 16px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .no-key-banner.show { display: flex; }
+  .no-key-banner button {
+    margin-left: auto; background: none; border: none;
+    color: var(--color-warning); font-weight: 700;
+    cursor: pointer; font-family: "Lato", sans-serif;
+    font-size: 14px; text-decoration: underline;
+  }
+</style>
+</head>
+<body>
+
+  <nav>
+    <div class="nav-left">
+      <span class="nav-brand">How-to Guide Assistant</span>
+      <span class="nav-sub">Powered by Laerdal AI</span>
+    </div>
+    <button class="key-status unset" id="keyBtn" onclick="openModal()" aria-label="API key settings">
+      🔑 Set API key
+    </button>
+  </nav>
+
+  <!-- Key modal -->
+  <div class="modal-backdrop" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">API Key</h2>
+      <p>Enter your Azure Functions key. It stays in your browser's memory for this session only — it is never stored or sent anywhere except the Laerdal endpoint.</p>
+      <input type="password" id="keyInput" placeholder="Paste your x-functions-key here" autocomplete="off" />
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveKey()">Save key</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-wrap">
+    <div class="no-key-banner" id="noKeyBanner">
+      ⚠️ API key not set — messages won't send.
+      <button onclick="openModal()">Set key</button>
+    </div>
+
+    <div class="messages" id="messages" aria-live="polite" aria-label="Conversation">
+      <!-- welcome state -->
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">📖</div>
+        <h2>Ask me anything about your Laerdal equipment</h2>
+        <p>I'll look through the how-to guides and give you a step-by-step answer.</p>
+        <div class="suggestions">
+          <button class="suggestion" onclick="useSuggestion(this)">SimMan3Gs eyes blinking fast</button>
+          <button class="suggestion" onclick="useSuggestion(this)">How do I clean the manikin?</button>
+          <button class="suggestion" onclick="useSuggestion(this)">LLEAP won't connect</button>
+          <button class="suggestion" onclick="useSuggestion(this)">Replace lung bag</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <textarea
+        id="input"
+        rows="1"
+        placeholder="Ask a question about your Laerdal equipment…"
+        aria-label="Your message"
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"
+      ></textarea>
+      <button class="send-btn" id="sendBtn" onclick="send()" aria-label="Send message" title="Send (Enter)">➤</button>
+    </div>
+  </div>
+
+  <script>
+    const ENDPOINT = 'https://d-ais-ne-func-howtoguide.azurewebsites.net/api/agents/how-to-guide-agent/run';
+    let apiKey = '';
+
+    // ── Key management ──────────────────────────────────────────
+    function openModal() {
+      document.getElementById('keyInput').value = apiKey;
+      document.getElementById('modal').classList.add('open');
+      document.getElementById('keyInput').focus();
+    }
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+    }
+    function saveKey() {
+      apiKey = document.getElementById('keyInput').value.trim();
+      closeModal();
+      const btn = document.getElementById('keyBtn');
+      const banner = document.getElementById('noKeyBanner');
+      if (apiKey) {
+        btn.textContent = '🔑 Key set';
+        btn.classList.replace('unset', 'set');
+        banner.classList.remove('show');
+      } else {
+        btn.textContent = '🔑 Set API key';
+        btn.classList.replace('set', 'unset');
+      }
+    }
+
+    // ── Messaging ───────────────────────────────────────────────
+    function send() {
+      const input = document.getElementById('input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (!apiKey) {
+        document.getElementById('noKeyBanner').classList.add('show');
+        return;
+      }
+
+      // hide welcome
+      const welcome = document.getElementById('welcome');
+      if (welcome) welcome.remove();
+
+      appendMessage('user', text);
+      input.value = '';
+      autoResize(input);
+      setLoading(true);
+
+      fetch(ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain',
+          'x-functions-key': apiKey,
+        },
+        body: text,
+      })
+        .then(r => {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        })
+        .then(reply => {
+          setLoading(false);
+          appendMessage('agent', reply.trim());
+        })
+        .catch(err => {
+          setLoading(false);
+          appendMessage('agent', '⚠️ Something went wrong: ' + err.message + '. Check your API key and try again.');
+        });
+    }
+
+    function appendMessage(role, text) {
+      const msgs = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+
+      const avatar = document.createElement('div');
+      avatar.className = 'msg-avatar';
+      avatar.textContent = role === 'user' ? 'You' : 'AI';
+      avatar.setAttribute('aria-hidden', 'true');
+
+      const bubble = document.createElement('div');
+      bubble.className = 'msg-bubble';
+      bubble.textContent = text;
+
+      div.appendChild(avatar);
+      div.appendChild(bubble);
+      msgs.appendChild(div);
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+
+    let typingEl = null;
+    function setLoading(on) {
+      const input = document.getElementById('input');
+      const sendBtn = document.getElementById('sendBtn');
+      input.disabled = on;
+      sendBtn.disabled = on;
+
+      if (on) {
+        const msgs = document.getElementById('messages');
+        typingEl = document.createElement('div');
+        typingEl.className = 'msg agent typing';
+        typingEl.innerHTML = `
+          <div class="msg-avatar" aria-hidden="true">AI</div>
+          <div class="msg-bubble">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          </div>`;
+        msgs.appendChild(typingEl);
+        msgs.scrollTop = msgs.scrollHeight;
+      } else if (typingEl) {
+        typingEl.remove();
+        typingEl = null;
+        input.focus();
+      }
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        send();
+      }
+    }
+
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+    }
+
+    function useSuggestion(btn) {
+      if (!apiKey) { openModal(); return; }
+      document.getElementById('input').value = btn.textContent;
+      send();
+    }
+
+    // close modal on backdrop click
+    document.getElementById('modal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeModal();
+    });
+
+    // show key modal on load if no key set
+    window.addEventListener('load', () => {
+      openModal();
+    });
+  </script>
+
+</body>
+</html>
